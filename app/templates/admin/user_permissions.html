@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+
+{% block title %}用户权限 - {{ user.username }}{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-12">
+        <h2 class="mb-4">用户权限 - {{ user.username }}
+            <a href="{{ url_for('admin.boards') }}" class="btn btn-secondary btn-sm">返回</a>
+        </h2>
+        
+        <div class="card mb-4">
+            <div class="card-header">用户信息</div>
+            <div class="card-body">
+                <p><strong>用户名：</strong>{{ user.username }}</p>
+                <p><strong>邮箱：</strong>{{ user.email }}</p>
+                <p><strong>学校：</strong>{{ user.school }}</p>
+                <p><strong>角色：</strong>
+                    {% if user.role == 'admin' %}
+                    <span class="badge bg-danger">管理员</span>
+                    {% elif user.role == 'moderator' %}
+                    <span class="badge bg-warning">版主</span>
+                    {% else %}
+                    <span class="badge bg-secondary">普通用户</span>
+                    {% endif %}
+                </p>
+            </div>
+        </div>
+        
+        <div class="card">
+            <div class="card-header">板块权限分配</div>
+            <div class="card-body">
+                <p class="text-muted">勾选用户可以管理的板块（版主权限）</p>
+                <form method="POST">
+                    {% for board in all_boards %}
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="board_ids" value="{{ board.id }}" id="board_{{ board.id }}"
+                            {% if board.id in user_board_ids %}checked{% endif %}>
+                        <label class="form-check-label" for="board_{{ board.id }}">
+                            {{ board.name }} - {{ board.description or '无描述' }}
+                        </label>
+                    </div>
+                    {% endfor %}
+                    <button type="submit" class="btn btn-primary mt-3">保存权限</button                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

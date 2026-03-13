@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+
+{% block title %}论坛设置 - 大学生论坛{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-12">
+        <h2 class="mb-4">论坛设置
+            <a href="{{ url_for('admin.index') }}" class="btn btn-secondary btn-sm">返回</a>
+        </h2>
+        
+        <!-- 标签页导航 -->
+        <ul class="nav nav-tabs mb-3">
+            <li class="nav-item">
+                <a class="nav-link active" href="#boards" data-bs-toggle="tab">板块管理</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" href="#permissions" data-bs-toggle="tab">用户权限分配</a>
+            </li>
+        </ul>
+        
+        <div class="tab-content">
+            <!-- 板块管理 -->
+            <div class="tab-pane fade show active" id="boards">
+                <div class="mb-3">
+                    <a href="{{ url_for('admin.new_board') }}" class="btn btn-primary">创建新版块</a>
+                </div>
+                
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>板块名称</th>
+                                <th>描述</th>
+                                <th>帖子数</th>
+                                <th>版主数</th>
+                                <th>创建时间</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for board in boards %}
+                            <tr>
+                                <td>{{ board.id }}</td>
+                                <td>{{ board.name }}</td>
+                                <td>{{ board.description or '-' }}</td>
+                                <td>{{ board.posts_count }}</td>
+                                <td>{{ board.moderators_count }}</td>
+                                <td>{{ board.created_at.strftime('%Y-%m-%d') }}</td>
+                                <td>
+                                    <a href="{{ url_for('admin.board_moderators', board_id=board.id) }}" class="btn btn-sm btn-info">版主</a>
+                                    <a href="{{ url_for('admin.edit_board', board_id=board.id) }}" class="btn btn-sm btn-secondary">编辑</a>
+                                {% if board.posts_count > 0 %}
+                                <button type="button" class="btn btn-sm btn-danger" disabled title="板块内有帖子，无法删除">删除</button>
+                                {% else %}
+                                <form method="POST" action="{{ url_for('admin.delete_board', board_id=board.id) }}" style="display: inline;">
+                                    <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('确定删除该板块？')">删除</button>
+                                </form>
+                                {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            
+            <!-- 用户权限分配 -->
+            <div class="tab-pane fade" id="permissions">
+                <p class="text-muted">在这里可以统一管理用户的板块权限（版主身份）。在"板块管理"里点击"版主"按钮也可以单独管理。</p>
+                
+                <h4>所有版主及权限</h4>
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>用户名</th>
+                                <th>邮箱</th>
+                                <th>学校</th>
+                                <th>管理的板块</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for mod in all_moderators %}
+                            <tr>
+                                <td>{{ mod.user.username }}</td>
+                                <td>{{ mod.user.email }}</td>
+                                <td>{{ mod.user.school }}</td>
+                                <td>
+                                    {% for b in mod.boards %}{{ b.name }}{% if not loop.last %}, {% endif %}{% endfor %}
+                                </td>
+                                <td>
+                                    <a href="{{ url_for('admin.user_permissions', user_id=mod.user.id) }}" class="btn btn-sm btn-primary">管理权限</a>
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="5" class="text-center">暂无版主，请在板块管理中添加</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

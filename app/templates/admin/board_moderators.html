@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% block title %}板块版主 - {{ board.name }}{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-12">
+        <h2 class="mb-4">板块版主 - {{ board.name }}
+            <a href="{{ url_for('admin.boards') }}" class="btn btn-secondary btn-sm">返回</a>
+        </h2>
+        
+        <div class="card mb-4">
+            <div class="card-header">添加版主</div>
+            <div class="card-body">
+                <form method="POST" class="row g-3">
+                    <input type="hidden" name="action" value="add">
+                    <div class="col-md-8">
+                        <select name="user_id" class="form-select" required>
+                            <option value="">选择用户</option>
+                            {% for user in all_users %}
+                            <option value="{{ user.id }}">{{ user.username }} ({{ user.email }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <button type="submit" class="btn btn-primary w-100">添加</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        
+        <h4>当前版主</h4>
+        <div class="table-responsive">
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>用户名</th>
+                        <th>邮箱</th>
+                        <th>学校</th>
+                        <th>任命时间</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for moderator in moderators %}
+                    <tr>
+                        <td>{{ moderator.user.id }}</td>
+                        <td>{{ moderator.user.username }}</td>
+                        <td>{{ moderator.user.email }}</td>
+                        <td>{{ moderator.user.school }}</td>
+                        <td>{{ moderator.appointed_at.strftime('%Y-%m-%d') }}</td>
+                        <td>
+                            <form method="POST" style="display: inline;">
+                                <input type="hidden" name="action" value="remove">
+                                <input type="hidden" name="user_id" value="{{ moderator.user.id }}">
+                                <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('确定移除该版主？')">移除</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="6" class="text-center">暂无版主</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

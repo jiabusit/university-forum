@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+
+{% block title %}编辑个人资料 - 大学生论坛{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h4 class="mb-0">编辑个人资料</h4>
+            </div>
+            <div class="card-body">
+                <form method="POST" enctype="multipart/form-data">
+                    {{ form.hidden_tag() }}
+                    
+                    <div class="text-center mb-4">
+                        {% if current_user.avatar and '/avatars/' in current_user.avatar %}
+                        <img src="{{ current_user.avatar }}" alt="当前头像" class="rounded-circle" width="120" height="120">
+                        {% else %}
+                        <div class="rounded-circle d-inline-flex align-items-center justify-content-center bg-secondary text-white" style="width: 120px; height: 120px; font-size: 48px;">
+                            {{ current_user.get_initials() }}
+                        </div>
+                        {% endif %}
+                        <p class="text-muted mt-2">当前头像</p>
+                    </div>
+                    
+                    <div class="mb-3">
+                        {{ form.avatar.label(class="form-label") }}
+                        {{ form.avatar(class="form-control") }}
+                        {% if form.avatar.errors %}
+                            <div class="text-danger">
+                                {% for error in form.avatar.errors %}
+                                    <small>{{ error }}</small>
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                        <small class="text-muted">支持 jpg, png, gif 格式，不上传则显示名字首字母</small>
+                    </div>
+                    
+                    <div class="mb-3">
+                        {{ form.school.label(class="form-label") }}
+                        {{ form.school(class="form-control") }}
+                    </div>
+                    
+                    <div class="mb-3">
+                        {{ form.major.label(class="form-label") }}
+                        {{ form.major(class="form-control") }}
+                    </div>
+                    
+                    <div class="mb-3">
+                        {{ form.bio.label(class="form-label") }}
+                        {{ form.bio(class="form-control", rows="3", placeholder="介绍一下自己...") }}
+                    </div>
+                    
+                    {{ form.submit(class="btn btn-primary") }}
+                    <button type="button" class="btn btn-secondary" onclick="history.back()">取消</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

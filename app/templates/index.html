@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+
+{% block title %}首页 - 大学生论坛{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8">
+        <h2 class="mb-4">帖子列表</h2>
+        
+        {% for post in posts.items %}
+        <div class="card mb-3">
+            <div class="card-body">
+                <h5 class="card-title">
+                    <a href="{{ url_for('posts.view_post', post_id=post.id) }}" class="text-decoration-none">{{ post.title }}</a>
+                    {% if post.status == 'pending' %}
+                    <span class="badge bg-warning text-dark">待审核</span>
+                    {% elif post.status == 'rejected' %}
+                    <span class="badge bg-danger">已拒绝</span>
+                    {% elif post.status == 'withdrawn' %}
+                    <span class="badge bg-secondary">已撤回</span>
+                    {% endif %}
+                </h5>
+                <p class="card-text text-muted">
+                    {{ post.content[:200] }}{% if post.content|length > 200 %}...{% endif %}
+                </p>
+                <div class="d-flex justify-content-between align-items-center">
+                    <small class="text-muted">
+                        板块：{{ post.board.name if post.board else '未分类' }}
+                        | 作者：<a href="{{ url_for('auth.profile', username=post.author.username) }}">{{ post.author.username }}</a>
+                        | {{ post.created_at.strftime('%Y-%m-%d %H:%M') }}
+                    </small>
+                    <small class="text-muted">
+                        👁 {{ post.views }} | 💬 {{ post.comments.count() }} | 👍 {{ post.likes }}
+                    </small>
+                </div>
+            </div>
+        </div>
+        {% else %}
+        <div class="alert alert-info">暂无帖子，快来发布第一个帖子吧！</div>
+        {% endfor %}
+
+        {% if posts.pages > 1 %}
+        <nav>
+            <ul class="pagination">
+                {% if posts.has_prev %}
+                <li class="page-item">
+                    <a class="page-link" href="{{ url_for('posts.index', page=posts.prev_num, board=current_board) }}">上一页</a>
+                </li>
+                {% endif %}
+                
+                {% for page_num in posts.iter_pages(left_edge=2, right_edge=2, left_current=2, right_current=2) %}
+                    {% if page_num %}
+                        <li class="page-item {% if page_num == posts.page %}active{% endif %}">
+                            <a class="page-link" href="{{ url_for('posts.index', page=page_num, board=current_board) }}">{{ page_num }}</a>
+                        </li>
+                    {% else %}
+                        <li class="page-item disabled"><span class="page-link">...</span></li>
+                    {% endif %}
+                {% endfor %}
+                
+                {% if posts.has_next %}
+                <li class="page-item">
+                    <a class="page-link" href="{{ url_for('posts.index', page=posts.next_num, board=current_board) }}">下一页</a>
+                </li>
+                {% endif %}
+            </ul>
+        </nav>
+        {% endif %}
+    </div>
+
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">板块</div>
+            <ul class="list-group list-group-flush">
+                <li class="list-group-item">
+                    <a href="{{ url_for('posts.index') }}">全部</a>
+                </li>
+                {% for board in boards %}
+                <li class="list-group-item">
+                    <a href="{{ url_for('posts.index', board=board.id) }}">{{ board.name }}</a>
+                    <small class="text-muted">({{ board.posts_count }})</small>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+        
+        <div class="card mt-3">
+            <div class="card-header">发帖提示</div>
+            <div class="card-body">
+                <p class="small mb-1">📝 发布帖子需要审核</p>
+                <p class="small mb-0">⏱ 审核通过后即可见</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// 返回上一页时自动刷新
+window.addEventListener('pageshow', function(event) {
+    if (event.persisted || window.performance && window.performance.getEntriesByType("navigation")[0].type === "back_forward") {
+        location.reload();
+    }
+});
+</script>
+{% endblock %}

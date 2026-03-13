@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+
+{% block title %}审核帖子 - 大学生论坛{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h4 class="mb-0">审核帖子</h4>
+            </div>
+            <div class="card-body">
+                <h3>{{ post.title }}</h3>
+                <div class="text-muted mb-3">
+                    板块：{{ post.board.name if post.board else '未分类' }}
+                    | 作者：<a href="{{ url_for('auth.profile', username=post.author.username) }}">{{ post.author.username }}</a>
+                    | 发布时间：{{ post.created_at.strftime('%Y-%m-%d %H:%M') }}
+                </div>
+                <div class="post-content border p-3">
+                    {{ post.content }}
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">审核操作</div>
+            <div class="card-body">
+                <form method="POST">
+                    {{ form.hidden_tag() }}
+                    <div class="mb-3">
+                        {{ form.action.label(class="form-label") }}
+                        {{ form.action(class="form-select") }}
+                    </div>
+                    <div class="mb-3" id="reason-field" style="display: none;">
+                        {{ form.reason.label(class="form-label") }}
+                        {{ form.reason(class="form-control", rows="3") }}
+                    </div>
+                    {{ form.submit(class="btn btn-primary w-100 mb-2") }}
+                    <a href="{{ url_for('posts.pending_posts') }}" class="btn btn-secondary w-100">返回</a>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.querySelector('select[name="action"]').addEventListener('change', function() {
+    const reasonField = document.getElementById('reason-field');
+    if (this.value === 'reject') {
+        reasonField.style.display = 'block';
+    } else {
+        reasonField.style.display = 'none';
+    }
+});
+</script>
+{% endblock %}

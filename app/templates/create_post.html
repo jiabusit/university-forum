@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+
+{% block title %}发布帖子 - 大学生论坛{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h4 class="mb-0">发布帖子</h4>
+                <span id="draft-status" class="text-muted small"></span>
+            </div>
+            <div class="card-body">
+                <form method="POST" id="post-form">
+                    {{ form.hidden_tag() }}
+                    <div class="mb-3">
+                        {{ form.title.label(class="form-label") }}
+                        {{ form.title(class="form-control", placeholder="请输入帖子标题", id="post-title") }}
+                        {% if form.title.errors %}
+                            <div class="text-danger">
+                                {% for error in form.title.errors %}
+                                    <small>{{ error }}</small>
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                    </div>
+                    <div class="mb-3">
+                        {{ form.board_id.label(class="form-label") }}
+                        {{ form.board_id(class="form-select", id="post-board") }}
+                    </div>
+                    <div class="mb-3">
+                        {{ form.content.label(class="form-label") }}
+                        {{ form.content(class="form-control", rows="10", placeholder="请输入帖子内容...", id="post-content") }}
+                        {% if form.content.errors %}
+                            <div class="text-danger">
+                                {% for error in form.content.errors %}
+                                    <small>{{ error }}</small>
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                    </div>
+                    <div class="mb-3">
+                        <button type="button" class="btn btn-outline-secondary" id="save-draft-btn">💾 保存草稿</button>
+                        {{ form.submit(class="btn btn-primary") }}
+                        <a href="{{ url_for('posts.index') }}" class="btn btn-secondary" id="cancel-btn">取消</a>
+                    </div>
+                    <div class="alert alert-info">
+                        <small>📝 帖子发布后需要审核，审核通过后才会显示在列表中</small>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let originalTitle = '';
+let originalContent = '';
+let originalBoard = '';
+let hasChanges = false;
+let autoSaveTimer = null;
+
+function checkChanges() {
+    const title = document.getElementById('post-title').value;
+    const content = document.getElementById('post-content').value;
+    const board = document.getElementById('post-board').value;
+    
+    hasChanges = (title !== originalTitle || content !== originalContent || board !== originalBoard);
+}
+
+// 检查草稿
+function checkDraft() {
+    fetch('/draft/has')
+        .then(r => r.json())
+        .then(data => {
+            if (data.has_draft) {
+                if (confirm('您有未发布的草稿，是否加载？')) {
+                    loadDraft();
+                }
+            }
+        });
+}
+
+// 加载草稿
+function loadDraft() {
+    fetch('/draft/load')
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                document.getElementById('post-title').value = data.title;
+                document.getElementById('post-content').value = data.content;
+                document.getElementById('post-board').value = data.board_id || 1;
+                originalTitle = data.title;
+                originalContent = data.content;
+                originalBoard = String(data.board_id || 1);
+                document.getElementById('draft-status').textContent = '已加载草稿 ' + data.saved_at;
+            }
+        });
+}
+
+// 保存草稿
+function saveDraft() {
+    const title = document.getElementById('post-title').value;
+    const content = document.getElementById('post-content').value;
+    const board_id = document.getElementById('post-board').value;
+    
+    const formData = new FormData();
+    formData.append('title', title);
+    formData.append('content', content);
+    formData.append('board_id', board_id);
+    
+    fetch('/draft/save', {
+        method: 'POST',
+        body: formData
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            document.getElementById('draft-status').textContent = '✓ 草稿已保存 ' + data.saved_at;
+            originalTitle = title;
+            originalContent = content;
+            originalBoard = board_id;
+            hasChanges = false;
+        }
+    });
+}
+
+// 自动保存（每5秒）
+function startAutoSave() {
+    autoSaveTimer = setInterval(() => {
+        if (hasChanges) {
+            saveDraft();
+        }
+    }, 5000);
+}
+
+// 页面加载完成后初始化
+document.addEventListener('DOMContentLoaded', function() {
+    // 记录初始内容
+    originalTitle = document.getElementById('post-title').value;
+    originalContent = document.getElementById('post-content').value;
+    originalBoard = document.getElementById('post-board').value;
+    
+    // 检查是否有草稿
+    checkDraft();
+    
+    // 监听输入变化
+    document.getElementById('post-title').addEventListener('input', checkChanges);
+    document.getElementById('post-content').addEventListener('input', checkChanges);
+    document.getElementById('post-board').addEventListener('change', checkChanges);
+    
+    // 手动保存草稿按钮
+    document.getElementById('save-draft-btn').addEventListener('click', saveDraft);
+    
+    // 取消按钮确认
+    document.getElementById('cancel-btn').addEventListener('click', function(e) {
+        if (hasChanges) {
+            e.preventDefault();
+            if (confirm('您有未保存的内容，是否保存草稿？')) {
+                saveDraft();
+                setTimeout(() => {
+                    window.location.href = '{{ url_for("posts.index") }}';
+                }, 500);
+            } else {
+                // 删除草稿
+                fetch('/draft/delete', {method: 'POST'});
+                window.location.href = '{{ url_for("posts.index") }}';
+            }
+        }
+    });
+    
+    // 表单提交时删除草稿
+    document.getElementById('post-form').addEventListener('submit', function() {
+        fetch('/draft/delete', {method: 'POST'});
+    });
+    
+    // 启动自动保存
+    startAutoSave();
+});
+</script>
+{% endblock %}
