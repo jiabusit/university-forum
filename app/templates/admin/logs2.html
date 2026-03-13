@@ -1,0 +1,220 @@
+{% extends "base.html" %}
+
+{% block title %}{{ log_title }} - 大学生论坛{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-12">
+        <h2 class="mb-4">{{ log_title }}
+            <a href="{{ url_for('admin.index') }}" class="btn btn-secondary btn-sm">返回</a>
+        </h2>
+        
+        <div class="btn-group mb-3" role="group">
+            <a href="{{ url_for('admin.logs_by_type', log_type='login') }}" class="btn {% if log_type == 'login' %}btn-primary{% else %}btn-outline-primary{% endif %}">登录日志</a>
+            <a href="{{ url_for('admin.logs_by_type', log_type='view') }}" class="btn {% if log_type == 'view' %}btn-primary{% else %}btn-outline-primary{% endif %}">浏览日志</a>
+            <a href="{{ url_for('admin.logs_by_type', log_type='like') }}" class="btn {% if log_type == 'like' %}btn-primary{% else %}btn-outline-primary{% endif %}">点赞日志</a>
+            <a href="{{ url_for('admin.logs_by_type', log_type='comment') }}" class="btn {% if log_type == 'comment' %}btn-primary{% else %}btn-outline-primary{% endif %}">评论日志</a>
+            <a href="{{ url_for('admin.logs_by_type', log_type='audit') }}" class="btn {% if log_type == 'audit' %}btn-primary{% else %}btn-outline-primary{% endif %}">审核日志</a>
+        </div>
+
+        {% if log_type == 'login' %}
+        <div class="table-responsive">
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>用户名</th>
+                        <th>操作</th>
+                        <th>IP地址</th>
+                        <th>时间</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in logs.items %}
+                    <tr>
+                        <td>{{ item.id }}</td>
+                        <td>{{ item.username }}</td>
+                        <td>
+                            {% if item.action == 'login' %}
+                            <span class="badge bg-success">登录</span>
+                            {% elif item.action == 'logout' %}
+                            <span class="badge bg-info">登出</span>
+                            {% elif item.action == 'failed' %}
+                            <span class="badge bg-danger">失败</span>
+                            {% else %}
+                            <span class="badge bg-secondary">{{ item.action }}</span>
+                            {% endif %}
+                        </td>
+                        <td><small class="text-muted">{{ item.ip_address }}</small></td>
+                        <td>{{ item.created_at.strftime('%Y-%m-%d %H:%M:%S') if item.created_at else '-' }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="5" class="text-center">暂无记录</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% elif log_type == 'view' %}
+        <div class="table-responsive">
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>帖子</th>
+                        <th>浏览者</th>
+                        <th>IP地址</th>
+                        <th>时间</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in logs.items %}
+                    <tr>
+                        <td>{{ item.v.id }}</td>
+                        <td><a href="{{ url_for('posts.view_post', post_id=item.v.post_id) }}">{{ item.post_title }}</a></td>
+                        <td>{{ item.v.user.username if item.v.user else '游客' }}</td>
+                        <td><small class="text-muted">{{ item.v.ip_address or '-' }}</small></td>
+                        <td>{{ item.v.viewed_at.strftime('%Y-%m-%d %H:%M:%S') if item.v.viewed_at else '-' }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="5" class="text-center">暂无记录</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% elif log_type == 'like' %}
+        <div class="table-responsive">
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>帖子</th>
+                        <th>点赞者</th>
+                        <th>时间</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in logs.items %}
+                    <tr>
+                        <td>{{ item.l.id }}</td>
+                        <td><a href="{{ url_for('posts.view_post', post_id=item.l.post_id) }}">{{ item.post_title }}</a></td>
+                        <td>{{ item.l.user.username if item.l.user else '-' }}</td>
+                        <td>{{ item.l.created_at.strftime('%Y-%m-%d %H:%M:%S') if item.l.created_at else '-' }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="4" class="text-center">暂无记录</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% elif log_type == 'comment' %}
+        <div class="table-responsive">
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>帖子</th>
+                        <th>评论者</th>
+                        <th>内容</th>
+                        <th>时间</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in logs.items %}
+                    <tr>
+                        <td>{{ item.c.id }}</td>
+                        <td><a href="{{ url_for('posts.view_post', post_id=item.c.post_id) }}">{{ item.post_title }}</a></td>
+                        <td>{{ item.c.user.username if item.c.user else '-' }}</td>
+                        <td><small>{{ item.c.content[:50] }}...</small></td>
+                        <td>{{ item.c.created_at.strftime('%Y-%m-%d %H:%M:%S') if item.c.created_at else '-' }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="5" class="text-center">暂无记录</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% elif log_type == 'audit' %}
+        <div class="table-responsive">
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>操作</th>
+                        <th>类型</th>
+                        <th>目标ID</th>
+                        <th>操作人</th>
+                        <th>详情</th>
+                        <th>时间</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in logs.items %}
+                    <tr>
+                        <td>{{ item.id }}</td>
+                        <td>
+                            {% if item.action == 'approve_post' %}
+                            <span class="badge bg-success">通过</span>
+                            {% elif item.action == 'reject_post' %}
+                            <span class="badge bg-danger">拒绝</span>
+                            {% elif item.action == 'withdraw_post' %}
+                            <span class="badge bg-secondary">撤回</span>
+                            {% elif item.action == 'rollback' %}
+                            <span class="badge bg-warning">撤回审核</span>
+                            {% else %}
+                            <span class="badge bg-secondary">{{ item.action }}</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ item.target_type }}</td>
+                        <td>{{ item.target_id }}</td>
+                        <td>{{ item.user.username if item.user else '-' }}</td>
+                        <td><small>{{ item.details or '-' }}</small></td>
+                        <td>{{ item.created_at.strftime('%Y-%m-%d %H:%M:%S') if item.created_at else '-' }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="7" class="text-center">暂无记录</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+
+        {% if logs.pages > 1 %}
+        <nav aria-label="分页">
+            <ul class="pagination justify-content-center">
+                {% if logs.has_prev %}
+                <li class="page-item">
+                    <a class="page-link" href="{{ url_for('admin.logs_by_type', log_type=log_type, page=logs.prev_num) }}">上一页</a>
+                </li>
+                {% else %}
+                <li class="page-item disabled">
+                    <span class="page-link">上一页</span>
+                </li>
+                {% endif %}
+                
+                {% for page_num in logs.iter_pages() %}
+                    {% if page_num %}
+                        {% if page_num == logs.page %}
+                <li class="page-item active"><span class="page-link">{{ page_num }}</span></li>
+                        {% else %}
+                <li class="page-item"><a class="page-link" href="{{ url_for('admin.logs_by_type', log_type=log_type, page=page_num) }}">{{ page_num }}</a></li>
+                        {% endif %}
+                    {% else %}
+                <li class="page-item disabled"><span class="page-link">...</span></li>
+                    {% endif %}
+                {% endfor %}
+                
+                {% if logs.has_next %}
+                <li class="page-item">
+                    <a class="page-link" href="{{ url_for('admin.logs_by_type', log_type=log_type, page=logs.next_num) }}">下一页</a>
+                </li>
+                {% else %}
+                <li class="page-item disabled">
+                    <span class="page-link">下一页</span>
+                </li>
+                {% endif %}
+            </ul>
+        </nav>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

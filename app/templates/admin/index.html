@@ -31,8 +31,18 @@
             <div class="col-md-4">
                 <div class="card text-center">
                     <div class="card-body">
+                        <h5 class="card-title">浏览记录</h5>
+                        <p class="card-text text-muted">用户浏览帖子记录</p>
+                        <a href="{{ url_for('admin.view_logs') }}" class="btn btn-primary">进入</a>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-4">
+                <div class="card text-center">
+                    <div class="card-body">
                         <h5 class="card-title">系统日志</h5>
-                        <p class="card-text text-muted">登录、浏览、审核等所有操作记录</p>
+                        <p class="card-text text-muted">登录、审核等所有操作记录</p>
                         <a href="{{ url_for('admin.logs', log_type='all') }}" class="btn btn-primary">进入</a>
                     </div>
                 </div>

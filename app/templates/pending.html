@@ -1,13 +1,23 @@
 {% extends "base.html" %}
 
-{% block title %}待审核帖子 - 大学生论坛{% endblock %}
+{% block title %}审核 - 大学生论坛{% endblock %}
 
 {% block content %}
 <div class="row">
     <div class="col-md-12">
-        <h2 class="mb-4">审核管理
+        <h2 class="mb-4">审核
             <a href="{{ url_for('posts.index') }}" class="btn btn-secondary btn-sm">返回</a>
         </h2>
+        
+        <!-- Tabs -->
+        <ul class="nav nav-tabs mb-3">
+            <li class="nav-item">
+                <a class="nav-link {% if active_tab == 'manage' %}active{% endif %}" href="{{ url_for('posts.pending_posts') }}">审核管理</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {% if active_tab == 'logs' %}active{% endif %}" href="{{ url_for('posts.audit_logs') }}">审核日志</a>
+            </li>
+        </ul>
         
         <form method="GET" class="row g-3 mb-3">
             <div class="col-md-4">

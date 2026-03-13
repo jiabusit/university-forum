@@ -1,3 +1,9 @@
+"""
+管理后台路由模块
+
+提供用户管理、板块管理、日志查看等功能
+"""
+
 from flask import Blueprint, render_template, redirect, url_for, flash, request, abort
 from flask_login import login_required, current_user
 from app import db
@@ -7,20 +13,57 @@ from app.forms import BoardForm
 admin = Blueprint('admin', __name__, url_prefix='/admin')
 
 
+# ==================== 权限装饰器 ====================
+
+def admin_required(f):
+    """管理员权限检查装饰器"""
+    @login_required
+    def wrapper(*args, **kwargs):
+        if not current_user.is_admin():
+            abort(403)
+        return f(*args, **kwargs)
+    wrapper.__name__ = f.__name__
+    return wrapper
+
+
+# ==================== 公共类 ====================
+
+class FakePaginate:
+    """
+    模拟 Flask-SQLAlchemy 分页对象
+    用于不支持直接分页的查询
+    """
+    
+    def __init__(self, items, page, per_page, total):
+        self.items = items
+        self.page = page
+        self.per_page = per_page
+        self.total = total
+        self.pages = (total + per_page - 1) // per_page
+        self.has_prev = page > 1
+        self.has_next = page < self.pages
+    
+    def iter_pages(self, left_edge=2, right_edge=2, left_current=2, right_current=2):
+        """生成分页页码"""
+        for i in range(1, self.pages + 1):
+            yield i
+
+
+# ==================== 主页 ====================
+
 @admin.route('/')
-@login_required
+@admin_required
 def index():
-    if not current_user.is_admin():
-        abort(403)
+    """管理后台首页"""
     return render_template('admin/index.html', title='管理后台')
 
 
+# ==================== 用户管理 ====================
+
 @admin.route('/users')
-@login_required
+@admin_required
 def users():
-    if not current_user.is_admin():
-        abort(403)
-    
+    """用户列表"""
     page = request.args.get('page', 1, type=int)
     search = request.args.get('search', '')
     
@@ -39,12 +82,12 @@ def users():
 
 
 @admin.route('/user/<int:user_id>/toggle-active', methods=['POST'])
-@login_required
+@admin_required
 def toggle_user_active(user_id):
-    if not current_user.is_admin():
-        abort(403)
-    
+    """切换用户启用/禁用状态"""
     user = User.query.get_or_404(user_id)
+    
+    # 禁止禁用自己
     if user.id == current_user.id:
         flash('不能禁用自己的账号', 'danger')
         return redirect(url_for('admin.users'))
@@ -54,78 +97,70 @@ def toggle_user_active(user_id):
     
     status = '启用' if user.is_active else '禁用'
     flash(f'用户 {user.username} 已{status}', 'success')
+    
     return redirect(url_for('admin.users'))
 
 
 @admin.route('/user/<int:user_id>/set-role', methods=['POST'])
-@login_required
+@admin_required
 def set_user_role(user_id):
-    if not current_user.is_admin():
-        abort(403)
-    
+    """设置用户角色"""
     user = User.query.get_or_404(user_id)
-    role = request.form.get('role')
-    
-    if role not in ['user', 'moderator', 'admin']:
-        flash('无效的角色', 'danger')
-        return redirect(url_for('admin.users'))
     
     # 禁止修改自己的角色
     if user.id == current_user.id:
         flash('不能修改自己的角色', 'danger')
         return redirect(url_for('admin.users'))
     
-    user.role = role
-    db.session.commit()
+    new_role = request.form.get('role')
+    if new_role in ['user', 'moderator', 'admin']:
+        user.role = new_role
+        db.session.commit()
+        flash(f'用户 {user.username} 角色已设置为 {new_role}', 'success')
     
-    flash(f'用户 {user.username} 角色已设置为 {role}', 'success')
     return redirect(url_for('admin.users'))
 
 
+@admin.route('/user/<int:user_id>/permissions', methods=['GET', 'POST'])
+@admin_required
+def user_permissions(user_id):
+    """用户权限管理"""
+    user = User.query.get_or_404(user_id)
+    
+    if request.method == 'POST':
+        permissions = request.form.getlist('permissions')
+        user.permissions = ','.join(permissions) if permissions else ''
+        db.session.commit()
+        flash(f'用户 {user.username} 权限已更新', 'success')
+        return redirect(url_for('admin.users'))
+    
+    return render_template('admin/user_permissions.html', user=user, title='权限管理')
+
+
+# ==================== 板块管理 ====================
+
 @admin.route('/boards')
-@login_required
+@admin_required
 def boards():
-    if not current_user.is_admin():
-        abort(403)
-    
-    from app.models import BoardModerator
-    
-    boards_list = Board.query.all()
-    
-    # 为每个板块计算帖子数量和版主数量
-    for board in boards_list:
-        board.posts_count = Post.query.filter_by(board_id=board.id).count()
-        board.moderators_count = BoardModerator.query.filter_by(board_id=board.id).count()
-    
-    # 获取所有版主及他们的板块
-    all_moderators_data = {}
-    moderators = BoardModerator.query.all()
-    for m in moderators:
-        if m.user_id not in all_moderators_data:
-            all_moderators_data[m.user_id] = {'user': m.user, 'boards': []}
-        board = Board.query.get(m.board_id)
-        if board:
-            all_moderators_data[m.user_id]['boards'].append(board)
-    
-    return render_template('admin/boards.html', boards=boards_list, all_moderators=all_moderators_data.values(), title='论坛设置')
+    """板块列表"""
+    boards_list = Board.query.order_by(Board.created_at.desc()).all()
+    return render_template('admin/boards.html', boards=boards_list, title='板块管理')
 
 
 @admin.route('/board/new', methods=['GET', 'POST'])
-@login_required
+@admin_required
 def new_board():
-    if not current_user.is_admin():
-        abort(403)
-    
+    """创建板块"""
     form = BoardForm()
     
     if form.validate_on_submit():
         board = Board(
             name=form.name.data,
-            description=form.description.data
+            description=form.description.data,
+            created_by=current_user.id
         )
         db.session.add(board)
         db.session.commit()
-        
         flash(f'板块 {board.name} 创建成功', 'success')
         return redirect(url_for('admin.boards'))
     
@@ -133,11 +168,9 @@ def new_board():
 
 
 @admin.route('/board/<int:board_id>/edit', methods=['GET', 'POST'])
-@login_required
+@admin_required
 def edit_board(board_id):
-    if not current_user.is_admin():
-        abort(403)
-    
+    """编辑板块"""
     board = Board.query.get_or_404(board_id)
     form = BoardForm(obj=board)
     
@@ -145,90 +178,34 @@ def edit_board(board_id):
         board.name = form.name.data
         board.description = form.description.data
         db.session.commit()
-        
         flash(f'板块 {board.name} 已更新', 'success')
         return redirect(url_for('admin.boards'))
     
-    return render_template('admin/board_form.html', form=form, title='编辑板块')
+    return render_template('admin/board_form.html', form=form, board=board, title='编辑板块')
 
 
 @admin.route('/board/<int:board_id>/delete', methods=['POST'])
-@login_required
+@admin_required
 def delete_board(board_id):
-    if not current_user.is_admin():
-        abort(403)
-    
+    """删除板块"""
     board = Board.query.get_or_404(board_id)
     
-    # 检查是否有帖子
-    if board.posts.count() > 0:
-        flash('该板块下有帖子，无法删除', 'danger')
+    # 检查板块是否有帖子
+    if Post.query.filter_by(board_id=board_id).first():
+        flash('板块下存在帖子，无法删除', 'danger')
         return redirect(url_for('admin.boards'))
-    
-    # 删除该板块的所有版主权限
-    affected_users = BoardModerator.query.filter_by(board_id=board_id).all()
-    user_ids = [u.user_id for u in affected_users]
-    BoardModerator.query.filter_by(board_id=board_id).delete()
-    
-    # 检查这些用户是否还有其他板块权限，如果没有则变为普通用户
-    for uid in user_ids:
-        remaining = BoardModerator.query.filter_by(user_id=uid).count()
-        if remaining == 0:
-            user = User.query.get(uid)
-            if user and user.role != 'admin':
-                user.role = 'user'
     
     db.session.delete(board)
     db.session.commit()
-    
     flash(f'板块 {board.name} 已删除', 'success')
+    
     return redirect(url_for('admin.boards'))
 
 
-@admin.route('/user/<int:user_id>/permissions', methods=['GET', 'POST'])
-@login_required
-def user_permissions(user_id):
-    if not current_user.is_admin():
-        abort(403)
-    
-    user = User.query.get_or_404(user_id)
-    all_boards = Board.query.all()
-    
-    # 获取用户已有的板块权限
-    user_board_ids = [bm.board_id for bm in user.managed_boards]
-    
-    if request.method == 'POST':
-        selected_boards = request.form.getlist('board_ids')
-        
-        # 先删除用户所有现有板块权限
-        BoardModerator.query.filter_by(user_id=user_id).delete()
-        
-        # 添加新的板块权限
-        for board_id in selected_boards:
-            bm = BoardModerator(user_id=user_id, board_id=int(board_id))
-            db.session.add(bm)
-        
-        # 如果用户有板块权限但之前不是版主，设置为版主
-        if selected_boards and user.role != 'admin':
-            user.role = 'moderator'
-        
-        # 如果用户没有板块权限且不是管理员，设置为普通用户
-        if not selected_boards and user.role != 'admin':
-            user.role = 'user'
-        
-        db.session.commit()
-        flash(f'用户 {user.username} 的板块权限已更新', 'success')
-        return redirect(url_for('admin.boards'))
-    
-    return render_template('admin/user_permissions.html', user=user, all_boards=all_boards, user_board_ids=user_board_ids, title='用户权限')
-
-
 @admin.route('/board/<int:board_id>/moderators', methods=['GET', 'POST'])
-@login_required
+@admin_required
 def board_moderators(board_id):
-    if not current_user.is_admin():
-        abort(403)
-    
+    """板块版主管理"""
     board = Board.query.get_or_404(board_id)
     
     if request.method == 'POST':
@@ -236,142 +213,189 @@ def board_moderators(board_id):
         action = request.form.get('action')
         
         if action == 'add':
-            # 检查用户是否存在
-            user = User.query.get(user_id)
-            if not user:
-                flash('用户不存在', 'danger')
-            else:
-                # 检查是否已是版主
-                existing = BoardModerator.query.filter_by(user_id=user_id, board_id=board_id).first()
-                if existing:
-                    flash(f'{user.username} 已经是该板块版主', 'warning')
-                else:
-                    moderator = BoardModerator(user_id=user_id, board_id=board_id)
-                    db.session.add(moderator)
-                    db.session.commit()
-                    flash(f'{user.username} 已设置为版主', 'success')
+            # 检查用户是否已是版主
+            existing = BoardModerator.query.filter_by(
+                board_id=board_id, user_id=user_id
+            ).first()
+            
+            if not existing:
+                moderator = BoardModerator(board_id=board_id, user_id=user_id)
+                db.session.add(moderator)
+                db.session.commit()
+                flash('版主添加成功', 'success')
         
         elif action == 'remove':
-            moderator = BoardModerator.query.filter_by(user_id=user_id, board_id=board_id).first()
-            if moderator:
-                user = User.query.get(user_id)
-                db.session.delete(moderator)
-                db.session.commit()
-                flash(f'{user.username} 已从版主中移除', 'success')
+            BoardModerator.query.filter_by(
+                board_id=board_id, user_id=user_id
+            ).delete()
+            db.session.commit()
+            flash('版主已移除', 'success')
     
+    # 获取当前版主
     moderators = BoardModerator.query.filter_by(board_id=board_id).all()
-    all_users = User.query.filter(User.role != 'admin').all()
+    moderator_ids = [m.user_id for m in moderators]
+    
+    # 获取可选用户（排除已有版主身份的用户）
+    available_users = User.query.filter(
+        User.id.notin_(moderator_ids) if moderator_ids else True,
+        User.is_active == True
+    ).all()
     
     return render_template('admin/board_moderators.html', 
                          board=board, 
-                         moderators=moderators, 
-                         all_users=all_users,
-                         title=f'板块版主 - {board.name}')
+                         moderators=moderators,
+                         available_users=available_users,
+                         title='版主管理')
+
+
+# ==================== 日志查看 ====================
+
+@admin.route('/view-logs')
+@admin_required
+def view_logs():
+    """浏览记录"""
+    from app.models import PostView, Post
+    
+    page = request.args.get('page', 1, type=int)
+    per_page = 50
+    
+    # 获取分页后的浏览记录
+    view_query = PostView.query.order_by(PostView.viewed_at.desc())
+    view_logs_list = view_query.paginate(page=page, per_page=per_page, error_out=False)
+    
+    # 构建包含帖子标题的数据
+    view_data = []
+    for v in view_logs_list.items:
+        post = Post.query.get(v.post_id)
+        view_data.append({
+            'log': v,
+            'post_title': post.title if post else '未知帖子'
+        })
+    
+    # 重新计算分页
+    total = view_logs_list.total
+    start = (page - 1) * per_page
+    end = start + per_page
+    page_items = view_data[start:end]
+    
+    logs_paginated = FakePaginate(page_items, page, per_page, total)
+    
+    return render_template('admin/view_logs.html', logs=logs_paginated, title='浏览记录')
 
 
 @admin.route('/logs')
 @admin.route('/logs/<log_type>')
-@login_required
+@admin_required
 def logs(log_type='all'):
-    if not current_user.is_admin():
-        abort(403)
+    """
+    系统日志
+    
+    Args:
+        log_type: 日志类型 (login/view/like/comment/audit/all)
+    """
+    from app.models import LoginLog, PostView, AuditLog, Post, PostLike
+    import datetime
     
     page = request.args.get('page', 1, type=int)
+    per_page = 50
     
+    # 根据类型获取日志
     if log_type == 'login':
-        from app.models import LoginLog
-        logs_paginated = LoginLog.query.order_by(LoginLog.created_at.desc()).paginate(page=page, per_page=50, error_out=False)
+        # 登录日志
+        logs_paginated = LoginLog.query.order_by(
+            LoginLog.created_at.desc()
+        ).paginate(page=page, per_page=per_page, error_out=False)
+        
     elif log_type == 'view':
-        from app.models import PostView, Post
-        from sqlalchemy.orm import joinedload
+        # 浏览记录 - 重定向到独立页面
+        return redirect(url_for('admin.view_logs', page=page))
         
-        # 获取所有浏览记录
-        view_logs_list = PostView.query.order_by(PostView.viewed_at.desc()).all()
+    elif log_type == 'like':
+        # 点赞日志
+        like_logs = PostLike.query.order_by(
+            PostLike.created_at.desc()
+        ).paginate(page=page, per_page=per_page, error_out=False)
         
-        # 构建包含帖子标题的数据
-        view_data = []
-        for v in view_logs_list:
-            post = Post.query.get(v.post_id)
-            view_data.append({
-                'log': v,
-                'post_title': post.title if post else '未知帖子'
+        # 构建数据
+        logs_data = []
+        for l in like_logs.items:
+            post = Post.query.get(l.post_id)
+            logs_data.append({
+                'type': 'like',
+                'id': l.id,
+                'username': l.user.username if l.user else '-',
+                'action': '点赞',
+                'ip': '',
+                'time': l.created_at,
+                'details': post.title if post else '-'
             })
         
-        # 分页
-        per_page = 50
-        total = len(view_data)
-        start = (page - 1) * per_page
-        end = start + per_page
-        page_items = view_data[start:end]
+        logs_paginated = FakePaginate(logs_data, page, per_page, like_logs.total)
         
-        class FakePaginate:
-            def __init__(self, items, page, per_page, total):
-                self.items = items
-                self.page = page
-                self.per_page = per_page
-                self.total = total
-                self.pages = (total + per_page - 1) // per_page if total > 0 else 1
-            def has_prev(self): return self.page > 1
-            def has_next(self): return self.page < self.pages
-            def prev_num(self): return self.page - 1
-            def next_num(self): return self.page + 1
-            def iter_pages(self):
-                for i in range(1, self.pages + 1):
-                    yield i
+    elif log_type == 'comment':
+        # 评论日志 - 需要 Comment 模型支持
+        logs_data = []
+        total = 0
         
-        logs_paginated = FakePaginate(page_items, page, per_page, total)
-    elif log_type == 'all':
-        from app.models import LoginLog, PostView, AuditLog, Post, PostLike
-        import datetime
+        logs_paginated = FakePaginate(logs_data, page, per_page, total)
         
+    else:
+        # 全部日志
         all_logs = []
-        login_logs = LoginLog.query.all()
-        view_logs = PostView.query.all()
-        audit_logs = AuditLog.query.all()
-        like_logs = PostLike.query.all()
         
+        # 获取各类日志
+        login_logs = LoginLog.query.all()
+        like_logs = PostLike.query.all()
+        audit_logs = AuditLog.query.all()
+        
+        # 登录日志
         for l in login_logs:
-            all_logs.append({'type': 'login', 'id': l.id, 'username': l.username, 'action': l.action, 'ip': l.ip_address, 'time': l.created_at, 'details': ''})
-        for l in view_logs:
-            user = User.query.get(l.user_id) if l.user_id else None
-            post = Post.query.get(l.post_id)
-            post_title = post.title if post else '未知帖子'
-            all_logs.append({'type': 'view', 'id': l.id, 'username': user.username if user else '游客', 'action': '浏览', 'ip': l.ip_address, 'time': l.viewed_at, 'details': post_title})
-        for l in audit_logs:
-            user = User.query.get(l.user_id) if l.user_id else None
-            all_logs.append({'type': 'audit', 'id': l.id, 'username': user.username if user else '-', 'action': l.action, 'ip': '', 'time': l.created_at, 'details': l.details})
+            all_logs.append({
+                'type': 'login',
+                'id': l.id,
+                'username': l.username,
+                'action': l.action,
+                'ip': l.ip_address,
+                'time': l.created_at,
+                'details': ''
+            })
+        
+        # 点赞日志
         for l in like_logs:
             user = User.query.get(l.user_id) if l.user_id else None
             post = Post.query.get(l.post_id)
-            post_title = post.title if post else '未知帖子'
-            all_logs.append({'type': 'like', 'id': l.id, 'username': user.username if user else '-', 'action': '点赞', 'ip': '', 'time': l.created_at, 'details': post_title})
+            all_logs.append({
+                'type': 'like',
+                'id': l.id,
+                'username': user.username if user else '游客',
+                'action': '点赞',
+                'ip': '',
+                'time': l.created_at,
+                'details': post.title if post else '-'
+            })
         
+        # 审核日志
+        for l in audit_logs:
+            user = User.query.get(l.user_id) if l.user_id else None
+            all_logs.append({
+                'type': 'audit',
+                'id': l.id,
+                'username': user.username if user else '-',
+                'action': l.action,
+                'ip': '',
+                'time': l.created_at,
+                'details': l.details
+            })
+        
+        # 按时间排序
         all_logs.sort(key=lambda x: x['time'] if x['time'] else datetime.datetime.min, reverse=True)
         
-        per_page = 50
+        # 分页
         total = len(all_logs)
         start = (page - 1) * per_page
         end = start + per_page
         page_items = all_logs[start:end]
         
-        class FakePaginate:
-            def __init__(self, items, page, per_page, total):
-                self.items = items
-                self.page = page
-                self.per_page = per_page
-                self.total = total
-                self.pages = (total + per_page - 1) // per_page if total > 0 else 1
-            def has_prev(self): return self.page > 1
-            def has_next(self): return self.page < self.pages
-            def prev_num(self): return self.page - 1
-            def next_num(self): return self.page + 1
-            def iter_pages(self):
-                for i in range(1, self.pages + 1):
-                    yield i
-        
         logs_paginated = FakePaginate(page_items, page, per_page, total)
-    else:
-        from app.models import LoginLog
-        logs_paginated = LoginLog.query.order_by(LoginLog.created_at.desc()).paginate(page=page, per_page=50, error_out=False)
     
-    return render_template('admin/logs.html', logs=logs_paginated, log_type=log_type, title='日志管理')
+    return render_template('admin/logs.html', logs=logs_paginated, log_type=log_type, title='系统日志')

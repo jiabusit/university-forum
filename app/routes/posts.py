@@ -399,7 +399,7 @@ def pending_posts():
     
     boards = Board.query.all()
     
-    return render_template('pending.html', posts=posts_list, boards=boards, current_board=board_id, current_status=status_filter, title='待审核帖子')
+    return render_template('pending.html', posts=posts_list, boards=boards, current_board=board_id, current_status=status_filter, active_tab='manage', title='审核管理')
 
 
 @posts.route('/post/<int:post_id>/review', methods=['GET', 'POST'])
@@ -519,4 +519,4 @@ def audit_logs():
     
     boards = Board.query.all()
     
-    return render_template('audit_logs.html', logs=logs, boards=boards, current_board=board_id, title='审核日志')
+    return render_template('audit_logs.html', logs=logs, boards=boards, current_board=board_id, active_tab='logs', title='审核日志')

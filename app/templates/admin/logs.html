@@ -8,78 +8,7 @@
         <h2 class="mb-4">日志管理
             <a href="{{ url_for('admin.index') }}" class="btn btn-secondary btn-sm">返回</a>
         </h2>
-        
-        <div class="btn-group mb-3" role="group">
-            <a href="/admin/logs/login" class="btn {% if log_type == 'login' %}btn-primary{% else %}btn-outline-primary{% endif %}">登录日志</a>
-            <a href="/admin/logs/view" class="btn {% if log_type == 'view' %}btn-primary{% else %}btn-outline-primary{% endif %}">浏览记录</a>
-            <a href="/admin/logs/all" class="btn {% if log_type == 'all' %}btn-primary{% else %}btn-outline-primary{% endif %}">全部日志</a>
-        </div>
 
-        {% if log_type == 'login' %}
-        <div class="table-responsive">
-            <table class="table table-striped">
-                <thead>
-                    <tr>
-                        <th>ID</th>
-                        <th>用户名</th>
-                        <th>操作</th>
-                        <th>IP地址</th>
-                        <th>时间</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for log in logs.items %}
-                    <tr>
-                        <td>{{ log.id }}</td>
-                        <td>{{ log.username }}</td>
-                        <td>
-                            {% if log.action == 'login' %}
-                            <span class="badge bg-success">登录</span>
-                            {% elif log.action == 'logout' %}
-                            <span class="badge bg-info">登出</span>
-                            {% elif log.action == 'failed' %}
-                            <span class="badge bg-danger">失败</span>
-                            {% else %}
-                            <span class="badge bg-secondary">{{ log.action }}</span>
-                            {% endif %}
-                        </td>
-                        <td><small class="text-muted">{{ log.ip_address }}</small></td>
-                        <td>{{ log.created_at.strftime('%Y-%m-%d %H:%M:%S') if log.created_at else '-' }}</td>
-                    </tr>
-                    {% else %}
-                    <tr><td colspan="5" class="text-center">暂无记录</td></tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-        {% elif log_type == 'view' %}
-        <div class="table-responsive">
-            <table class="table table-striped">
-                <thead>
-                    <tr>
-                        <th>ID</th>
-                        <th>帖子</th>
-                        <th>浏览者</th>
-                        <th>IP地址</th>
-                        <th>时间</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for item in logs.items %}
-                    <tr>
-                        <td>{{ item.log.id }}</td>
-                        <td><a href="{{ url_for('posts.view_post', post_id=item.log.post_id) }}">{{ item.post_title }}</a></td>
-                        <td>{{ item.log.user.username if item.log.user else '-' }}</td>
-                        <td><small class="text-muted">{{ item.log.ip_address or '-' }}</small></td>
-                        <td>{{ item.log.viewed_at.strftime('%Y-%m-%d %H:%M:%S') if item.log.viewed_at else '-' }}</td>
-                    </tr>
-                    {% else %}
-                    <tr><td colspan="5" class="text-center">暂无记录</td></tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-        {% elif log_type == 'all' %}
         <div class="table-responsive">
             <table class="table table-striped">
                 <thead>
@@ -128,7 +57,6 @@
                 </tbody>
             </table>
         </div>
-        {% endif %}
 
         {% if logs.pages > 1 %}
         <nav>

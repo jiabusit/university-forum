@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+
+{% block title %}浏览记录 - 大学生论坛{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-12">
+        <h2 class="mb-4">浏览记录
+            <a href="{{ url_for('admin.index') }}" class="btn btn-secondary btn-sm">返回</a>
+        </h2>
+
+        <div class="table-responsive">
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>帖子</th>
+                        <th>浏览者</th>
+                        <th>IP地址</th>
+                        <th>时间</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in logs.items %}
+                    <tr>
+                        <td>{{ item.log.id }}</td>
+                        <td><a href="{{ url_for('posts.view_post', post_id=item.log.post_id) }}">{{ item.post_title }}</a></td>
+                        <td>{{ item.log.user.username if item.log.user else '-' }}</td>
+                        <td><small class="text-muted">{{ item.log.ip_address or '-' }}</small></td>
+                        <td>{{ item.log.viewed_at.strftime('%Y-%m-%d %H:%M:%S') if item.log.viewed_at else '-' }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="5" class="text-center">暂无记录</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if logs.pages > 1 %}
+        <nav>
+            <ul class="pagination">
+                {% if logs.has_prev %}
+                <li class="page-item"><a class="page-link" href="{{ url_for('admin.logs', log_type='view', page=logs.prev_num) }}">上一页</a></li>
+                {% endif %}
+                {% for page_num in logs.iter_pages() %}
+                    {% if page_num %}
+                        <li class="page-item {% if page_num == logs.page %}active{% endif %}">
+                            <a class="page-link" href="{{ url_for('admin.logs', log_type='view', page=page_num) }}">{{ page_num }}</a>
+                        </li>
+                    {% else %}
+                        <li class="page-item disabled"><span class="page-link">...</span></li>
+                    {% endif %}
+                {% endfor %}
+                {% if logs.has_next %}
+                <li class="page-item"><a class="page-link" href="{{ url_for('admin.logs', log_type='view', page=logs.next_num) }}">下一页</a></li>
+                {% endif %}
+            </ul>
+        </nav>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
